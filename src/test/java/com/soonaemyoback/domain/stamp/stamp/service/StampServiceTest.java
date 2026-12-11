@@ -14,6 +14,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -55,6 +56,12 @@ class StampServiceTest {
 
     private Admin admin() {
         return Admin.create("admin1", "encoded", "관리자", AdminRole.ADMIN);
+    }
+
+    private GiveStamp savedHistory() {
+        ArgumentCaptor<GiveStamp> captor = ArgumentCaptor.forClass(GiveStamp.class);
+        verify(giveStampRepository).save(captor.capture());
+        return captor.getValue();
     }
 
     // ── getMemberStampList ────────────────────────────────────────────────────
@@ -230,6 +237,24 @@ class StampServiceTest {
     }
 
     @Test
+    @DisplayName("스탬프 부여 이력은 해당 스탬프판과 그 스탬프판의 부원을 가리킨다")
+    void giveStamp_recordsStampInHistory() {
+        Member member = member("홍길동", "2024001");
+        Stamp stamp = stamp(member);
+        Admin admin = admin();
+
+        given(stampRepository.findByIdWithMember(1L)).willReturn(Optional.of(stamp));
+        given(adminRepository.findById(10L)).willReturn(Optional.of(admin));
+
+        stampService.giveStamp(1L, StampKind.FOOD, 10L);
+
+        GiveStamp history = savedHistory();
+        assertThat(history.getStamp()).isSameAs(stamp);
+        assertThat(history.getMember()).isSameAs(member);
+        assertThat(history.getDelta()).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("존재하지 않는 stampId로 부여 시 NoSuchElementException 발생")
     void giveStamp_stampNotFound_throws() {
         given(stampRepository.findByIdWithMember(999L)).willReturn(Optional.empty());
@@ -279,6 +304,26 @@ class StampServiceTest {
 
         assertThat(result.exStampNum()).isEqualTo(0);
         assertThat(member.getTotalStampCount()).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("스탬프 박탈 이력은 해당 스탬프판과 그 스탬프판의 부원을 가리킨다")
+    void deleteStamp_recordsStampInHistory() {
+        Member member = member("홍길동", "2024001");
+        Stamp stamp = stamp(member);
+        stamp.incrementExStampNum(); // 미리 1 부여
+        member.incrementTotalStampCount();
+        Admin admin = admin();
+
+        given(stampRepository.findByIdWithMember(1L)).willReturn(Optional.of(stamp));
+        given(adminRepository.findById(10L)).willReturn(Optional.of(admin));
+
+        stampService.deleteStamp(1L, StampKind.EXTRA, 10L);
+
+        GiveStamp history = savedHistory();
+        assertThat(history.getStamp()).isSameAs(stamp);
+        assertThat(history.getMember()).isSameAs(member);
+        assertThat(history.getDelta()).isEqualTo(-1);
     }
 
     @Test

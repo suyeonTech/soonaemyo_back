@@ -40,10 +40,11 @@ public class GiveStamp extends BaseEntity {
     /** 스탬프 변동 수 : 부여 +1, 삭제 -1 */
     private Integer delta;
 
-    public static GiveStamp create(Member member, Admin admin, StampKind stampKind, int delta) {
+    public static GiveStamp create(Stamp stamp, Admin admin, StampKind stampKind, int delta) {
         GiveStamp giveStamp = new GiveStamp();
-        giveStamp.member = member;
+        giveStamp.member = stamp.getMember();
         giveStamp.admin = admin;
+        giveStamp.stamp = stamp;
         giveStamp.stampKind = stampKind;
         giveStamp.delta = delta;
         return giveStamp;

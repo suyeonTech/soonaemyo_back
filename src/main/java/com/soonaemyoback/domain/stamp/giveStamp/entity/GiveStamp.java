@@ -2,6 +2,7 @@ package com.soonaemyoback.domain.stamp.giveStamp.entity;
 
 import com.soonaemyoback.domain.member.admin.entity.Admin;
 import com.soonaemyoback.domain.member.member.entity.Member;
+import com.soonaemyoback.domain.stamp.stamp.entity.Stamp;
 import com.soonaemyoback.domain.stamp.stamp.entity.StampKind;
 import com.soonaemyoback.global.jpa.entity.BaseEntity;
 
@@ -27,6 +28,11 @@ public class GiveStamp extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "admin_id")
     private Admin admin;
+
+    /** 변동이 일어난 스탬프판. 이 칼럼이 생기기 전의 이력은 null */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "stamp_id")
+    private Stamp stamp;
 
     @Enumerated(EnumType.STRING)
     private StampKind stampKind;

@@ -9,8 +9,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.soonaemyoback.domain.stamp.vacationStamp.dto.MemberVacationStampResponse;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampAddRequest;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampResponse;
 import com.soonaemyoback.domain.stamp.vacationStamp.service.VacationStampService;
@@ -36,6 +38,13 @@ public class VacationStampController {
     @GetMapping("/vacations/{vacationId}/stamps")
     public ResponseEntity<List<VacationStampResponse>> getVacationStamps(@PathVariable Long vacationId) {
         return ResponseEntity.ok(vacationStampService.getVacationStamps(vacationId));
+    }
+
+    // 봉사자의 방학 스탬프판 조회 (이름, 학번 필요 / 로그인 불필요)
+    @GetMapping("/member/vacation-stamps")
+    public ResponseEntity<List<MemberVacationStampResponse>> getMemberVacationStamps(
+            @RequestParam String name, @RequestParam String studentNum) {
+        return ResponseEntity.ok(vacationStampService.getMemberVacationStamps(name, studentNum));
     }
 
     // 방학 스탬프 부여

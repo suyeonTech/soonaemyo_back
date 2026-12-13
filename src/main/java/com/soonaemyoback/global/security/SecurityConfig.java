@@ -59,6 +59,8 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/member/stamps")
                         .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/member/vacation-stamps")
+                        .permitAll()
                         .requestMatchers("/h2-console/**")
                         .permitAll()
                         .requestMatchers(HttpMethod.PATCH, "/api/admin/password")

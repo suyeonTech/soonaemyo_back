@@ -16,6 +16,7 @@ import com.soonaemyoback.domain.stamp.giveStamp.entity.GiveStamp;
 import com.soonaemyoback.domain.stamp.giveStamp.repository.GiveStampRepository;
 import com.soonaemyoback.domain.stamp.vacation.entity.Vacation;
 import com.soonaemyoback.domain.stamp.vacation.repository.VacationRepository;
+import com.soonaemyoback.domain.stamp.vacationStamp.dto.MemberVacationStampResponse;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampAddRequest;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampResponse;
 import com.soonaemyoback.domain.stamp.vacationStamp.entity.VacationStamp;
@@ -76,6 +77,20 @@ public class VacationStampService {
 
         return vacationStampRepository.findAllByVacationIdWithMember(vacationId).stream()
                 .map(VacationStampResponse::from)
+                .toList();
+    }
+
+    /** 봉사자 본인 조회: 이름과 학번이 모두 일치해야 방학 스탬프판을 반환한다. */
+    public List<MemberVacationStampResponse> getMemberVacationStamps(String name, String studentNum) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("이름을 입력해주세요.");
+        }
+        if (studentNum == null || studentNum.isBlank()) {
+            throw new IllegalArgumentException("학번을 입력해주세요.");
+        }
+
+        return vacationStampRepository.findAllByMemberNameAndStudentNum(name.trim(), studentNum.trim()).stream()
+                .map(MemberVacationStampResponse::from)
                 .toList();
     }
 

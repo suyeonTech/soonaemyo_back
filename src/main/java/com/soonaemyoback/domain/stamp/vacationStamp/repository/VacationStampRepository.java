@@ -24,4 +24,11 @@ public interface VacationStampRepository extends JpaRepository<VacationStamp, Lo
             + "WHERE vs.vacation.id = :vacationId AND vs.member.id IN :memberIds")
     List<Long> findMemberIdsByVacationIdAndMemberIdIn(
             @Param("vacationId") Long vacationId, @Param("memberIds") Collection<Long> memberIds);
+
+    // 이름과 학번이 모두 정확히 일치하는 부원의 방학 스탬프판 (최신 회차 순)
+    @Query("SELECT vs FROM VacationStamp vs JOIN FETCH vs.vacation v JOIN vs.member m "
+            + "WHERE m.name = :name AND m.studentNum = :studentNum "
+            + "ORDER BY v.year DESC, v.season DESC")
+    List<VacationStamp> findAllByMemberNameAndStudentNum(
+            @Param("name") String name, @Param("studentNum") String studentNum);
 }

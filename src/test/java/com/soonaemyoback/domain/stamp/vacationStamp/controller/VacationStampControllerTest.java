@@ -282,4 +282,48 @@ class VacationStampControllerTest {
                 .isEqualTo(0);
         assertThat(giveStampRepository.findAll()).isEmpty();
     }
+
+    // ── 봉사자 본인 조회 (공개) ────────────────────────────────────────────────
+
+    private ResultActions lookup(String name, String studentNum) throws Exception {
+        // 세션 없이 호출한다 (로그인 불필요)
+        return mockMvc.perform(
+                get("/api/member/vacation-stamps").param("name", name).param("studentNum", studentNum));
+    }
+
+    @Test
+    @DisplayName("이름과 학번이 일치하면 로그인 없이 본인의 방학 스탬프판만 조회된다")
+    void getMemberVacationStamps_returnsOnlyOwnBoards() throws Exception {
+        Long hongStampId = addHongToWinter();
+        addParticipants(winterId, List.of(kimId)).andExpect(status().isOk());
+        addParticipants(summerId, List.of(kimId)).andExpect(status().isOk());
+        give(hongStampId).andExpect(status().isOk());
+
+        lookup("홍길동", "2024001")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].year").value(2026))
+                .andExpect(jsonPath("$[0].season").value("WINTER"))
+                .andExpect(jsonPath("$[0].maxStamp").value(8))
+                .andExpect(jsonPath("$[0].stampNum").value(1));
+    }
+
+    @Test
+    @DisplayName("이름과 학번 중 하나라도 다르면 빈 목록을 반환한다")
+    void getMemberVacationStamps_mismatch_returnsEmpty() throws Exception {
+        addHongToWinter();
+
+        // 학번은 맞지만 다른 사람의 이름
+        lookup("김철수", "2024001")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        // 이름은 맞지만 다른 사람의 학번
+        lookup("홍길동", "2024002")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        // 이름의 일부만 입력
+        lookup("길동", "2024001")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
 }

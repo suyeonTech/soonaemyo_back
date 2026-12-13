@@ -2,6 +2,7 @@ package com.soonaemyoback.global.exception;
 
 import java.util.NoSuchElementException;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -24,6 +25,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<String> handleNotFound(NoSuchElementException e) {
         return ResponseEntity.notFound().build();
+    }
+
+    // 사전 검사를 통과한 뒤 DB 제약(unique, 외래키 등)에 걸린 경우. 주로 동시 요청에서 발생한다.
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<String> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body("다른 요청과 충돌했거나 데이터 제약에 어긋납니다. 다시 시도해주세요.");
     }
 
     @ExceptionHandler(BadCredentialsException.class)

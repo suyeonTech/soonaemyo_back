@@ -8,8 +8,12 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.soonaemyoback.domain.member.admin.entity.Admin;
+import com.soonaemyoback.domain.member.admin.repository.AdminRepository;
 import com.soonaemyoback.domain.member.member.entity.Member;
 import com.soonaemyoback.domain.member.member.repository.MemberRepository;
+import com.soonaemyoback.domain.stamp.giveStamp.entity.GiveStamp;
+import com.soonaemyoback.domain.stamp.giveStamp.repository.GiveStampRepository;
 import com.soonaemyoback.domain.stamp.vacation.entity.Vacation;
 import com.soonaemyoback.domain.stamp.vacation.repository.VacationRepository;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampAddRequest;
@@ -27,6 +31,8 @@ public class VacationStampService {
     private final VacationStampRepository vacationStampRepository;
     private final VacationRepository vacationRepository;
     private final MemberRepository memberRepository;
+    private final GiveStampRepository giveStampRepository;
+    private final AdminRepository adminRepository;
 
     /**
      * 방학 회차에 참여자를 추가한다(방학 스탬프판 생성).
@@ -71,6 +77,46 @@ public class VacationStampService {
         return vacationStampRepository.findAllByVacationIdWithMember(vacationId).stream()
                 .map(VacationStampResponse::from)
                 .toList();
+    }
+
+    /** 방학 스탬프 부여: 방학 스탬프 수 +1, 누적 스탬프 수 +1, 이력 기록 */
+    @Transactional
+    public VacationStampResponse giveStamp(Long vacationStampId, Long adminId) {
+        VacationStamp vacationStamp = findVacationStampWithMember(vacationStampId);
+        Admin admin = findAdmin(adminId);
+
+        vacationStamp.incrementStampNum();
+        vacationStamp.getMember().incrementTotalStampCount();
+
+        giveStampRepository.save(GiveStamp.createForVacation(vacationStamp, admin, 1));
+
+        return VacationStampResponse.from(vacationStamp);
+    }
+
+    /** 방학 스탬프 박탈: 방학 스탬프 수 -1, 누적 스탬프 수 -1, 이력 기록 */
+    @Transactional
+    public VacationStampResponse revokeStamp(Long vacationStampId, Long adminId) {
+        VacationStamp vacationStamp = findVacationStampWithMember(vacationStampId);
+        Admin admin = findAdmin(adminId);
+
+        vacationStamp.decrementStampNum();
+        vacationStamp.getMember().decrementTotalStampCount();
+
+        giveStampRepository.save(GiveStamp.createForVacation(vacationStamp, admin, -1));
+
+        return VacationStampResponse.from(vacationStamp);
+    }
+
+    private VacationStamp findVacationStampWithMember(Long vacationStampId) {
+        return vacationStampRepository
+                .findByIdWithMember(vacationStampId)
+                .orElseThrow(() -> new NoSuchElementException("방학 스탬프판을 찾을 수 없습니다: " + vacationStampId));
+    }
+
+    private Admin findAdmin(Long adminId) {
+        return adminRepository
+                .findById(adminId)
+                .orElseThrow(() -> new NoSuchElementException("관리자를 찾을 수 없습니다: " + adminId));
     }
 
     private Vacation findVacation(Long vacationId) {

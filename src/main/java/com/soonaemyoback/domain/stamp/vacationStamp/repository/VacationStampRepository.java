@@ -2,6 +2,7 @@ package com.soonaemyoback.domain.stamp.vacationStamp.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,6 +11,9 @@ import org.springframework.data.repository.query.Param;
 import com.soonaemyoback.domain.stamp.vacationStamp.entity.VacationStamp;
 
 public interface VacationStampRepository extends JpaRepository<VacationStamp, Long> {
+
+    @Query("SELECT vs FROM VacationStamp vs JOIN FETCH vs.member WHERE vs.id = :id")
+    Optional<VacationStamp> findByIdWithMember(@Param("id") Long id);
 
     @Query("SELECT vs FROM VacationStamp vs JOIN FETCH vs.member m "
             + "WHERE vs.vacation.id = :vacationId ORDER BY m.name")

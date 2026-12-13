@@ -3,6 +3,7 @@ package com.soonaemyoback.domain.stamp.vacationStamp.controller;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampAddRequest;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampResponse;
 import com.soonaemyoback.domain.stamp.vacationStamp.service.VacationStampService;
+import com.soonaemyoback.global.security.AdminUserDetails;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,5 +36,19 @@ public class VacationStampController {
     @GetMapping("/vacations/{vacationId}/stamps")
     public ResponseEntity<List<VacationStampResponse>> getVacationStamps(@PathVariable Long vacationId) {
         return ResponseEntity.ok(vacationStampService.getVacationStamps(vacationId));
+    }
+
+    // 방학 스탬프 부여
+    @PostMapping("/vacation-stamps/{vacationStampId}/give")
+    public ResponseEntity<VacationStampResponse> giveStamp(
+            @PathVariable Long vacationStampId, @AuthenticationPrincipal AdminUserDetails adminUserDetails) {
+        return ResponseEntity.ok(vacationStampService.giveStamp(vacationStampId, adminUserDetails.getAdminId()));
+    }
+
+    // 방학 스탬프 박탈
+    @PostMapping("/vacation-stamps/{vacationStampId}/revoke")
+    public ResponseEntity<VacationStampResponse> revokeStamp(
+            @PathVariable Long vacationStampId, @AuthenticationPrincipal AdminUserDetails adminUserDetails) {
+        return ResponseEntity.ok(vacationStampService.revokeStamp(vacationStampId, adminUserDetails.getAdminId()));
     }
 }

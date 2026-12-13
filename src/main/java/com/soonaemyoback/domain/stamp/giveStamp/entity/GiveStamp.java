@@ -4,6 +4,7 @@ import com.soonaemyoback.domain.member.admin.entity.Admin;
 import com.soonaemyoback.domain.member.member.entity.Member;
 import com.soonaemyoback.domain.stamp.stamp.entity.Stamp;
 import com.soonaemyoback.domain.stamp.stamp.entity.StampKind;
+import com.soonaemyoback.domain.stamp.vacationStamp.entity.VacationStamp;
 import com.soonaemyoback.global.jpa.entity.BaseEntity;
 
 import jakarta.persistence.Entity;
@@ -34,6 +35,11 @@ public class GiveStamp extends BaseEntity {
     @JoinColumn(name = "stamp_id")
     private Stamp stamp;
 
+    /** 변동이 일어난 방학 스탬프판. 학기 스탬프판의 이력이면 null */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vacation_stamp_id")
+    private VacationStamp vacationStamp;
+
     @Enumerated(EnumType.STRING)
     private StampKind stampKind;
 
@@ -46,6 +52,17 @@ public class GiveStamp extends BaseEntity {
         giveStamp.admin = admin;
         giveStamp.stamp = stamp;
         giveStamp.stampKind = stampKind;
+        giveStamp.delta = delta;
+        return giveStamp;
+    }
+
+    /** 방학 스탬프는 종류를 나누지 않고 모두 급식소(FOOD) 스탬프로 기록한다. */
+    public static GiveStamp createForVacation(VacationStamp vacationStamp, Admin admin, int delta) {
+        GiveStamp giveStamp = new GiveStamp();
+        giveStamp.member = vacationStamp.getMember();
+        giveStamp.admin = admin;
+        giveStamp.vacationStamp = vacationStamp;
+        giveStamp.stampKind = StampKind.FOOD;
         giveStamp.delta = delta;
         return giveStamp;
     }

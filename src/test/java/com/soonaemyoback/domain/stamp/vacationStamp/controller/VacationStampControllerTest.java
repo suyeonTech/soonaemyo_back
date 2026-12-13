@@ -1,5 +1,6 @@
 package com.soonaemyoback.domain.stamp.vacationStamp.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -28,9 +29,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.soonaemyoback.domain.member.admin.dto.AdminLoginRequest;
 import com.soonaemyoback.domain.member.member.dto.MemberBatchCreateRequest;
 import com.soonaemyoback.domain.member.member.dto.MemberCreateRequest;
+import com.soonaemyoback.domain.member.member.repository.MemberRepository;
+import com.soonaemyoback.domain.stamp.giveStamp.entity.GiveStamp;
+import com.soonaemyoback.domain.stamp.giveStamp.repository.GiveStampRepository;
+import com.soonaemyoback.domain.stamp.stamp.entity.StampKind;
 import com.soonaemyoback.domain.stamp.vacation.dto.VacationCreateRequest;
 import com.soonaemyoback.domain.stamp.vacation.entity.VacationSeason;
 import com.soonaemyoback.domain.stamp.vacationStamp.dto.VacationStampAddRequest;
+import com.soonaemyoback.domain.stamp.vacationStamp.repository.VacationStampRepository;
+
+import jakarta.persistence.EntityManager;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -43,6 +51,18 @@ class VacationStampControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private MemberRepository memberRepository;
+
+    @Autowired
+    private VacationStampRepository vacationStampRepository;
+
+    @Autowired
+    private GiveStampRepository giveStampRepository;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Value("${init.root-admin.login-id}")
     private String rootLoginId;
@@ -149,5 +169,117 @@ class VacationStampControllerTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].memberId").value(hongId))
                 .andExpect(jsonPath("$[0].stampNum").value(0));
+    }
+
+    // ── 방학 스탬프 부여·박탈 ─────────────────────────────────────────────────
+
+    /** 홍길동을 겨울 회차에 추가하고 그 방학 스탬프판 id를 반환 */
+    private Long addHongToWinter() throws Exception {
+        addParticipants(winterId, List.of(hongId)).andExpect(status().isOk());
+        MvcResult result = mockMvc.perform(
+                        get("/api/vacations/" + winterId + "/stamps").session(rootSession))
+                .andReturn();
+        return objectMapper
+                .readTree(result.getResponse().getContentAsString())
+                .get(0)
+                .get("vacationStampId")
+                .asLong();
+    }
+
+    private ResultActions give(Long vacationStampId) throws Exception {
+        return mockMvc.perform(
+                post("/api/vacation-stamps/" + vacationStampId + "/give").session(rootSession));
+    }
+
+    private ResultActions revoke(Long vacationStampId) throws Exception {
+        return mockMvc.perform(
+                post("/api/vacation-stamps/" + vacationStampId + "/revoke").session(rootSession));
+    }
+
+    /** 영속성 컨텍스트를 비워 이후 조회가 DB에 저장된 값을 읽게 한다 */
+    private void flushAndClear() {
+        entityManager.flush();
+        entityManager.clear();
+    }
+
+    @Test
+    @DisplayName("인증 없이 방학 스탬프 부여 시 401 반환")
+    void giveVacationStamp_noAuth_returns401() throws Exception {
+        Long vacationStampId = addHongToWinter();
+
+        mockMvc.perform(post("/api/vacation-stamps/" + vacationStampId + "/give"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("방학 스탬프 부여 시 방학 스탬프 수 +1, 누적 스탬프 수 +1, 이력은 방학 스탬프판을 가리킨다")
+    void giveVacationStamp_updatesCountsAndHistory() throws Exception {
+        Long vacationStampId = addHongToWinter();
+
+        give(vacationStampId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stampNum").value(1));
+        flushAndClear();
+
+        assertThat(vacationStampRepository
+                        .findById(vacationStampId)
+                        .orElseThrow()
+                        .getStampNum())
+                .isEqualTo(1);
+        assertThat(memberRepository.findById(hongId).orElseThrow().getTotalStampCount())
+                .isEqualTo(1);
+
+        List<GiveStamp> histories = giveStampRepository.findAll();
+        assertThat(histories).hasSize(1);
+        GiveStamp history = histories.get(0);
+        assertThat(history.getVacationStamp().getId()).isEqualTo(vacationStampId);
+        assertThat(history.getStamp()).isNull();
+        assertThat(history.getMember().getId()).isEqualTo(hongId);
+        assertThat(history.getStampKind()).isEqualTo(StampKind.FOOD);
+        assertThat(history.getDelta()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("방학 스탬프 부여 후 박탈하면 두 수가 원래대로 돌아오고 이력은 +1, -1 두 행이 남는다")
+    void revokeVacationStamp_restoresCountsAndKeepsHistory() throws Exception {
+        Long vacationStampId = addHongToWinter();
+
+        give(vacationStampId).andExpect(status().isOk());
+        revoke(vacationStampId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stampNum").value(0));
+        flushAndClear();
+
+        assertThat(vacationStampRepository
+                        .findById(vacationStampId)
+                        .orElseThrow()
+                        .getStampNum())
+                .isEqualTo(0);
+        assertThat(memberRepository.findById(hongId).orElseThrow().getTotalStampCount())
+                .isEqualTo(0);
+
+        List<GiveStamp> histories = giveStampRepository.findAll();
+        assertThat(histories).extracting(GiveStamp::getDelta).containsExactlyInAnyOrder(1, -1);
+        assertThat(histories)
+                .allSatisfy(history ->
+                        assertThat(history.getVacationStamp().getId()).isEqualTo(vacationStampId));
+    }
+
+    @Test
+    @DisplayName("방학 스탬프가 0개일 때 박탈하면 400 반환, 아무 값도 바뀌지 않는다")
+    void revokeVacationStamp_alreadyZero_changesNothing() throws Exception {
+        Long vacationStampId = addHongToWinter();
+
+        revoke(vacationStampId).andExpect(status().isBadRequest());
+        flushAndClear();
+
+        assertThat(vacationStampRepository
+                        .findById(vacationStampId)
+                        .orElseThrow()
+                        .getStampNum())
+                .isEqualTo(0);
+        assertThat(memberRepository.findById(hongId).orElseThrow().getTotalStampCount())
+                .isEqualTo(0);
+        assertThat(giveStampRepository.findAll()).isEmpty();
     }
 }

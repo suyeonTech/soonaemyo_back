@@ -77,6 +77,8 @@ public class SecurityConfig {
                         .hasAnyRole("ADMIN", "ROOT")
                         .requestMatchers("/api/vacations/**")
                         .hasAnyRole("ADMIN", "ROOT")
+                        .requestMatchers(HttpMethod.POST, "/api/vacation-stamps/**")
+                        .hasAnyRole("ADMIN", "ROOT")
                         .anyRequest()
                         .authenticated())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint((req, res, e) ->
